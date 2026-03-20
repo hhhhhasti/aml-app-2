@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react';
 import { Web3Modal } from '@web3modal/standalone';
 import { ethers } from 'ethers';
 
-// Ваш Project ID с WalletConnect Cloud
-const projectId = '7a01fc0d75597c9ec6bb51608ad91767';
+const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || 'YOUR_PROJECT_ID';
 
 const web3Modal = new Web3Modal({
   projectId,
@@ -53,7 +52,7 @@ export default function WalletConnect({ onConnect, onDisconnect }) {
     onDisconnect?.();
   };
 
-  const formatAddress = (addr) => `${addr.slice(0,6)}...${addr.slice(-4)}`;
+  const formatAddress = (addr) => `${addr.slice(0, 6)}...${addr.slice(-4)}`;
 
   return (
     <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '2rem' }}>

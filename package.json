@@ -1,22 +1,19 @@
 {
-  "name": "aml-checker-clean",
+  "name": "aml-app",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
+    "start": "next start"
   },
   "dependencies": {
-    "@walletconnect/modal": "^2.7.0",
-    "@web3modal/standalone": "^2.4.3",
-    "axios": "^1.6.0",
-    "ethers": "^6.16.0",
-    "next": "^14.2.35",
+    "next": "14.2.35",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-hot-toast": "^2.4.1",
-    "tronweb": "^6.0.0"
+    "@web3modal/standalone": "^3.0.0",
+    "@walletconnect/modal": "^2.6.0",
+    "ethers": "^5.7.2",
+    "react-hot-toast": "^2.4.1"
   }
 }

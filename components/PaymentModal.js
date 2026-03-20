@@ -2,12 +2,11 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { ethers } from 'ethers';
 
-// Контракт USDT на Ethereum mainnet
+// Контракт USDT на Ethereum Mainnet
 const USDT_ADDRESS = '0xdAC17F958D2ee523a2206206994597C13D831ec7';
-const RECIPIENT_ADDRESS = '0x6c3534b8e088f9ff080e0798a31116dbd63dd023'; // замените на ваш Ethereum-адрес
+const RECIPIENT_ADDRESS = process.env.NEXT_PUBLIC_RECIPIENT_ADDRESS || '0xВашАдрес';
 const AMOUNT = 1.29; // USDT
 
-// ABI для transfer и balanceOf
 const USDT_ABI = [
   'function transfer(address to, uint256 amount) returns (bool)',
   'function balanceOf(address account) view returns (uint256)',
@@ -34,7 +33,6 @@ export default function PaymentModal({ isOpen, onClose, onSuccess, walletAddress
       const signer = provider.getSigner();
       const contract = new ethers.Contract(USDT_ADDRESS, USDT_ABI, signer);
 
-      // Проверка баланса USDT
       const balance = await contract.balanceOf(walletAddress);
       const balanceFormatted = ethers.utils.formatUnits(balance, 18);
       if (parseFloat(balanceFormatted) < AMOUNT) {
@@ -62,37 +60,86 @@ export default function PaymentModal({ isOpen, onClose, onSuccess, walletAddress
     }
   };
 
-  const formatAddress = (addr) => `${addr.slice(0,8)}...${addr.slice(-6)}`;
+  const formatAddress = (addr) => `${addr.slice(0, 8)}...${addr.slice(-6)}`;
 
   return (
     <div className="payment-modal-overlay" onClick={onClose}>
-      <div className="payment-modal" onClick={e => e.stopPropagation()}>
-        <button className="modal-close" onClick={onClose}>×</button>
-        <h2><i className="fas fa-lock" /> Оплата AML проверки</h2>
+      <div className="payment-modal" onClick={(e) => e.stopPropagation()}>
+        <button className="modal-close" onClick={onClose}>
+          ×
+        </button>
+        <h2>
+          <i className="fas fa-lock" /> Оплата AML проверки
+        </h2>
         <div className="payment-details">
-          <div><span>Услуга:</span><span>AML проверка</span></div>
-          <div><span>Стоимость:</span><span>{AMOUNT} USDT (ERC-20)</span></div>
-          <div><span>Получатель:</span><span>{formatAddress(RECIPIENT_ADDRESS)}</span></div>
+          <div>
+            <span>Услуга:</span>
+            <span>AML проверка</span>
+          </div>
+          <div>
+            <span>Стоимость:</span>
+            <span>{AMOUNT} USDT (ERC-20)</span>
+          </div>
+          <div>
+            <span>Получатель:</span>
+            <span>{formatAddress(RECIPIENT_ADDRESS)}</span>
+          </div>
           {walletAddress && (
-            <div><span>Ваш кошелёк:</span><span>{formatAddress(walletAddress)}</span></div>
+            <div>
+              <span>Ваш кошелёк:</span>
+              <span>{formatAddress(walletAddress)}</span>
+            </div>
           )}
         </div>
         {status && (
           <div className="transaction-status">
-            {status === 'init' && <><div className="spinner" /> Подготовка...</>}
-            {status === 'sending' && <><div className="spinner" /> Отправка транзакции...</>}
-            {status === 'waiting' && <><div className="spinner" /> Ожидание подтверждения...</>}
-            {status === 'success' && <><i className="fas fa-check-circle" /> Платёж подтверждён!</>}
-            {status === 'error' && <><i className="fas fa-exclamation-circle" /> Ошибка</>}
+            {status === 'init' && (
+              <>
+                <div className="spinner" /> Подготовка...
+              </>
+            )}
+            {status === 'sending' && (
+              <>
+                <div className="spinner" /> Отправка транзакции...
+              </>
+            )}
+            {status === 'waiting' && (
+              <>
+                <div className="spinner" /> Ожидание подтверждения...
+              </>
+            )}
+            {status === 'success' && (
+              <>
+                <i className="fas fa-check-circle" /> Платёж подтверждён!
+              </>
+            )}
+            {status === 'error' && (
+              <>
+                <i className="fas fa-exclamation-circle" /> Ошибка
+              </>
+            )}
           </div>
         )}
         <div className="payment-buttons">
-          <button className="payment-button secondary" onClick={onClose} disabled={isProcessing}>Отмена</button>
-          <button className="payment-button primary" onClick={handlePayment} disabled={isProcessing}>
+          <button
+            className="payment-button secondary"
+            onClick={onClose}
+            disabled={isProcessing}
+          >
+            Отмена
+          </button>
+          <button
+            className="payment-button primary"
+            onClick={handlePayment}
+            disabled={isProcessing}
+          >
             {isProcessing ? 'Обработка...' : `Оплатить ${AMOUNT} USDT`}
           </button>
         </div>
-        <p><i className="fas fa-info-circle" /> Транзакция будет выполнена в сети Ethereum. Убедитесь, что у вас есть ETH для комиссии.</p>
+        <p>
+          <i className="fas fa-info-circle" /> Транзакция будет выполнена в сети
+          Ethereum. Убедитесь, что у вас есть ETH для комиссии.
+        </p>
       </div>
     </div>
   );
