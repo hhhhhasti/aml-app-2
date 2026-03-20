@@ -21,6 +21,8 @@ export default function WalletConnect({ onConnect, onDisconnect }) {
     try {
       // Проверяем, есть ли TronWeb (TrustWallet внедряет его)
       if (!window.tronWeb) {
+        console.log('tronWeb:', window.tronWeb);
+        console.log('methods:', Object.keys(window.tronWeb));
         toast.error('Откройте сайт во встроенном браузере TrustWallet');
         return;
       }
