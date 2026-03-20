@@ -2,95 +2,88 @@ import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 
 export default function WalletConnect({ onConnect, onDisconnect }) {
-  const [walletAddress, setWalletAddress] = useState(null);
-  const [isConnecting, setIsConnecting] = useState(false);
+  const [address, setAddress] = useState(null);
+  const [loading, setLoading] = useState(false);
 
-  // Проверка, был ли кошелёк уже подключён
   useEffect(() => {
-    const check = async () => {
+    // Проверяем, есть ли уже подключение
+    const check = () => {
       if (window.tronWeb && window.tronWeb.defaultAddress?.base58) {
-        setWalletAddress(window.tronWeb.defaultAddress.base58);
+        setAddress(window.tronWeb.defaultAddress.base58);
         onConnect?.(window.tronWeb.defaultAddress.base58);
       }
     };
     check();
+    // Если TronWeb ещё не появился, подождём
+    if (!window.tronWeb) {
+      const interval = setInterval(() => {
+        if (window.tronWeb) {
+          check();
+          clearInterval(interval);
+        }
+      }, 500);
+      return () => clearInterval(interval);
+    }
   }, []);
 
   const connect = async () => {
-    setIsConnecting(true);
+    setLoading(true);
     try {
-      // Проверяем, есть ли TronWeb (TrustWallet внедряет его)
-      if (!window.tronWeb) {
-        console.log('tronWeb:', window.tronWeb);
-        console.log('methods:', Object.keys(window.tronWeb));
-        toast.error('Откройте сайт во встроенном браузере TrustWallet');
-        return;
+      // Ждём появления tronWeb
+      let attempts = 0;
+      while (!window.tronWeb && attempts < 20) {
+        await new Promise(r => setTimeout(r, 200));
+        attempts++;
+      }
+      if (!window.tronWeb) throw new Error('TrustWallet не обнаружен');
+
+      console.log('TronWeb found, methods:', Object.keys(window.tronWeb));
+
+      let addr;
+      // Пытаемся requestAccounts
+      if (typeof window.tronWeb.requestAccounts === 'function') {
+        const accounts = await window.tronWeb.requestAccounts();
+        addr = accounts?.[0];
+      } else if (typeof window.tronWeb.request === 'function') {
+        const res = await window.tronWeb.request({ method: 'tron_requestAccounts' });
+        addr = res?.[0];
+      } else {
+        addr = window.tronWeb.defaultAddress?.base58;
       }
 
-      // Ждём, если нужно, чтобы TronWeb инициализировался
-      await new Promise((resolve) => {
-        if (window.tronWeb.ready) resolve();
-        else window.tronWeb.on('ready', resolve);
-      });
+      if (!addr) throw new Error('Не удалось получить адрес');
 
-      // Запрашиваем разрешение
-      const accounts = await window.tronWeb.request({ method: 'tron_requestAccounts' });
-      const address = accounts?.[0] || window.tronWeb.defaultAddress?.base58;
-
-      if (!address) throw new Error('Не удалось получить адрес');
-
-      setWalletAddress(address);
-      onConnect?.(address);
+      setAddress(addr);
+      onConnect?.(addr);
       toast.success('Кошелёк подключён');
     } catch (err) {
       console.error(err);
-      toast.error('Ошибка подключения. Попробуйте ещё раз или перезагрузите страницу.');
+      toast.error('Ошибка: ' + (err.message || 'Не удалось подключиться'));
     } finally {
-      setIsConnecting(false);
+      setLoading(false);
     }
   };
 
   const disconnect = () => {
-    setWalletAddress(null);
+    setAddress(null);
     onDisconnect?.();
-    toast.success('Кошелёк отключён');
+    toast.success('Отключено');
   };
 
-  const formatAddress = (addr) => `${addr.slice(0,6)}...${addr.slice(-4)}`;
+  const short = (addr) => addr ? `${addr.slice(0,6)}...${addr.slice(-4)}` : '';
 
   return (
     <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '20px' }}>
-      {!walletAddress ? (
-        <button
-          onClick={connect}
-          disabled={isConnecting}
-          style={{
-            background: 'linear-gradient(135deg, #3b82f6, #60a5fa)',
-            border: 'none',
-            borderRadius: '40px',
-            padding: '12px 24px',
-            color: 'white',
-            fontWeight: 'bold',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            cursor: 'pointer'
-          }}
-        >
-          {isConnecting ? 'Подключение...' : 'Подключить TrustWallet'}
+      {!address ? (
+        <button onClick={connect} disabled={loading} style={{
+          background: '#3b82f6', border: 'none', borderRadius: '40px',
+          padding: '10px 20px', color: 'white', fontWeight: 'bold', cursor: 'pointer'
+        }}>
+          {loading ? '...' : 'Подключить TrustWallet'}
         </button>
       ) : (
-        <div style={{
-          background: 'rgba(59,130,246,0.1)',
-          borderRadius: '40px',
-          padding: '8px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px'
-        }}>
-          <span style={{ fontFamily: 'monospace', color: '#60a5fa' }}>
-            {formatAddress(walletAddress)}
-          </span>
+        <div style={{ background: 'rgba(59,130,246,0.1)', borderRadius: '40px', padding: '8px 16px', display: 'flex', gap: '10px' }}>
+          <span style={{ fontFamily: 'monospace' }}>{short(address)}</span>
           <button onClick={disconnect} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}>
             <i className="fas fa-sign-out-alt" />
           </button>
