@@ -5,99 +5,102 @@ export default function WalletConnect({ onConnect, onDisconnect }) {
   const [walletAddress, setWalletAddress] = useState(null);
   const [walletBalance, setWalletBalance] = useState(null);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
 
+  // Проверяем, подключён ли кошелёк при загрузке
   useEffect(() => {
-    // Проверяем, мобильное ли устройство
-    const checkMobile = () => {
-      const userAgent = navigator.userAgent || navigator.vendor || window.opera;
-      return /android|iPad|iPhone|iPod/i.test(userAgent);
-    };
-    setIsMobile(checkMobile());
+    checkExistingConnection();
+  }, []);
 
-    // Проверяем, есть ли tronWeb уже (например, при загрузке страницы)
-    if (window.tronWeb && window.tronWeb.ready) {
+  const checkExistingConnection = async () => {
+    if (!window.tronWeb) return;
+    try {
+      // Пытаемся получить адрес без запроса разрешения
       const address = window.tronWeb.defaultAddress?.base58;
       if (address) {
         handleConnected(address);
       }
+    } catch (err) {
+      console.log('No existing connection', err);
     }
+  };
 
-    // Слушаем события TronLink (если они есть)
-    if (window.tronWeb) {
-      window.tronWeb.on('addressChanged', (address) => {
-        if (address) handleConnected(address);
-        else handleDisconnected();
-      });
+  const connectWallet = async () => {
+    setIsConnecting(true);
+    try {
+      // 1. Проверяем наличие TronWeb (TrustWallet внедряет его в dApp браузер)
+      if (!window.tronWeb) {
+        toast.error('TrustWallet не обнаружен. Откройте этот сайт во встроенном браузере TrustWallet.');
+        setIsConnecting(false);
+        return;
+      }
+
+      // 2. Запрашиваем разрешение на подключение
+      const accounts = await window.tronWeb.requestAccounts(); // метод для мобильного TrustWallet
+      const address = accounts[0] || window.tronWeb.defaultAddress?.base58;
+
+      if (!address) {
+        throw new Error('Не удалось получить адрес');
+      }
+
+      handleConnected(address);
+    } catch (error) {
+      console.error('Connection error:', error);
+      if (error.message?.includes('User rejected')) {
+        toast.error('Вы отклонили подключение');
+      } else {
+        toast.error('Ошибка подключения кошелька. Убедитесь, что вы используете TrustWallet.');
+      }
+    } finally {
+      setIsConnecting(false);
     }
-  }, []);
+  };
 
   const handleConnected = async (address) => {
     setWalletAddress(address);
-    // Получаем баланс через TronGrid (как раньше)
+
+    // Получаем баланс через TronGrid API (работает для всех)
     try {
-      const trxRes = await fetch(`https://api.trongrid.io/v1/accounts/${address}`);
-      const trxData = await trxRes.json();
-      const trxBalance = trxData.data?.[0]?.balance / 1e6 || 0;
+      // Баланс TRX
+      const trxResponse = await fetch(`https://api.trongrid.io/v1/accounts/${address}`);
+      const trxData = await trxResponse.json();
+      let trxBalance = 0;
+      if (trxData.data && trxData.data[0]) {
+        trxBalance = trxData.data[0].balance / 1e6;
+      }
+
+      // Баланс USDT
       const usdtContract = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
-      const usdtRes = await fetch(`https://api.trongrid.io/v1/accounts/${address}/trc20tokenbalance?contract=${usdtContract}`);
-      const usdtData = await usdtRes.json();
-      const usdtBalance = usdtData.data?.[0]?.balance / 1e6 || 0;
+      const usdtResponse = await fetch(
+        `https://api.trongrid.io/v1/accounts/${address}/trc20tokenbalance?contract=${usdtContract}`
+      );
+      const usdtData = await usdtResponse.json();
+      let usdtBalance = 0;
+      if (usdtData.data && usdtData.data[0]) {
+        usdtBalance = usdtData.data[0].balance / 1e6;
+      }
+
       setWalletBalance({ trx: trxBalance, usdt: usdtBalance });
     } catch (error) {
-      console.error('Balance error:', error);
+      console.error('Balance fetch error:', error);
     }
+
     onConnect?.(address);
     toast.success('Кошелёк подключён');
   };
 
-  const handleDisconnected = () => {
+  const disconnectWallet = () => {
     setWalletAddress(null);
     setWalletBalance(null);
     onDisconnect?.();
     toast.success('Кошелёк отключён');
   };
 
-  const connectWallet = async () => {
-    setIsConnecting(true);
-    try {
-      // На мобильных TrustWallet tronWeb уже есть, но может не быть ready
-      if (!window.tronWeb) {
-        if (isMobile) {
-          toast.error('Пожалуйста, откройте этот сайт во встроенном браузере TrustWallet');
-        } else {
-          toast.error('Установите TronLink для браузера');
-          window.open('https://www.tronlink.org/', '_blank');
-        }
-        setIsConnecting(false);
-        return;
-      }
-
-      // Если tronWeb есть, но не готов, запрашиваем аккаунты
-      if (!window.tronWeb.ready) {
-        await window.tronWeb.request({ method: 'tron_requestAccounts' });
-      }
-
-      const address = window.tronWeb.defaultAddress?.base58;
-      if (address) {
-        handleConnected(address);
-      } else {
-        throw new Error('Не удалось получить адрес');
-      }
-    } catch (error) {
-      console.error('Connection error:', error);
-      toast.error('Не удалось подключить кошелёк. Попробуйте ещё раз.');
-    } finally {
-      setIsConnecting(false);
-    }
+  const formatAddress = (address) => {
+    if (!address) return '';
+    return `${address.substring(0, 6)}...${address.substring(address.length - 4)}`;
   };
 
-  const disconnectWallet = () => {
-    handleDisconnected();
-  };
-
-  const formatAddress = (addr) => `${addr.slice(0,6)}...${addr.slice(-4)}`;
-  const formatBalance = (bal) => bal?.toFixed(2) || '0';
+  const formatBalance = (balance) => (balance ? balance.toFixed(2) : '0');
 
   return (
     <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '2rem' }}>
@@ -129,7 +132,7 @@ export default function WalletConnect({ onConnect, onDisconnect }) {
           ) : (
             <>
               <i className="fas fa-wallet" />
-              Подключить кошелёк
+              Подключить TrustWallet
             </>
           )}
         </button>
